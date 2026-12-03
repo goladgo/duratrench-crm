@@ -125,7 +125,10 @@ export interface WonProjectSummary {
   winner_company_id: string | null;
   winner_company_name: string | null;
   winner_company_category: CompanyCategory | null;
+  winner_location_id: string | null;
   winner_location_name: string | null;
+  winner_location_city: string | null;
+  winner_location_state: string | null;
 }
 
 export interface DistributorPerformance {

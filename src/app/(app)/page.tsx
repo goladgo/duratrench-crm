@@ -7,7 +7,8 @@ import { SalesChart } from "@/components/sales-chart";
 import { WeeklyPlannerBoard } from "@/components/weekly-planner-board";
 import { listLocations } from "@/lib/queries/locations";
 import { listPlannedVisits, listUpcomingLunchLearns } from "@/lib/queries/planner";
-import { getContractorPerformance, getDistributorPerformance, getMonthlySales } from "@/lib/queries/projects";
+import { getMonthlySales, listWonProjects } from "@/lib/queries/projects";
+import { topBranches, topCounties, type TopBranchRow, type TopCountyRow } from "@/lib/top-performers";
 import { TERRITORY_LABELS } from "@/lib/territory";
 import { getRepTerritories } from "@/lib/reps";
 import { createClient } from "@/lib/supabase/server";
@@ -36,18 +37,10 @@ function formatMoney(value: number | null) {
   return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 }
 
-function TopPerformersTable({
-  title,
-  nameHeader,
-  rows,
-}: {
-  title: string;
-  nameHeader: string;
-  rows: { company_id: string; company_name: string; wins_count: number; won_value: number | null }[];
-}) {
+function TopBranchesTable({ rows }: { rows: TopBranchRow[] }) {
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-medium">{title}</h2>
+      <h2 className="text-lg font-medium">Top 5 Performers</h2>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No projects won yet.</p>
       ) : (
@@ -56,19 +49,60 @@ function TopPerformersTable({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{nameHeader}</TableHead>
+                  <TableHead>Branch</TableHead>
+                  <TableHead>Type</TableHead>
                   <TableHead className="text-right">Projects Won</TableHead>
                   <TableHead className="text-right">$ Won</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((r) => (
-                  <TableRow key={r.company_id}>
+                  <TableRow key={r.key}>
                     <TableCell>
-                      <Link href={`/companies/${r.company_id}`} className="hover:underline">
-                        {r.company_name}
-                      </Link>
+                      {r.company_id ? (
+                        <Link href={`/companies/${r.company_id}`} className="font-medium hover:underline">
+                          {r.company_name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{r.company_name}</span>
+                      )}
+                      {r.branch_label && <p className="text-xs text-muted-foreground">{r.branch_label}</p>}
                     </TableCell>
+                    <TableCell className="text-muted-foreground">{r.kind}</TableCell>
+                    <TableCell className="text-right">{r.wins_count}</TableCell>
+                    <TableCell className="text-right">{formatMoney(r.won_value)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function TopCountiesTable({ rows }: { rows: TopCountyRow[] }) {
+  return (
+    <div className="space-y-3">
+      <h2 className="text-lg font-medium">Top 3 Counties</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No projects won yet.</p>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>County</TableHead>
+                  <TableHead className="text-right">Projects Won</TableHead>
+                  <TableHead className="text-right">$ Won</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow key={r.county}>
+                    <TableCell className="font-medium">{r.county}</TableCell>
                     <TableCell className="text-right">{r.wins_count}</TableCell>
                     <TableCell className="text-right">{formatMoney(r.won_value)}</TableCell>
                   </TableRow>
@@ -102,16 +136,14 @@ export default async function DashboardPage({
     plannedVisits,
     upcomingLunchLearns,
     monthlySales,
-    distributorPerformance,
-    contractorPerformance,
+    wonProjects,
     { data: { user } },
   ] = await Promise.all([
     listLocations(),
     listPlannedVisits(weekStart, weekEnd),
     listUpcomingLunchLearns(6),
     getMonthlySales(salesYear),
-    getDistributorPerformance(),
-    getContractorPerformance(),
+    listWonProjects(),
     supabase.auth.getUser(),
   ]);
 
@@ -232,8 +264,8 @@ export default async function DashboardPage({
         <SalesChart months={monthlySales} year={salesYear} />
       </div>
 
-      <TopPerformersTable title="Top 5 Distributors" nameHeader="Distributor" rows={distributorPerformance.slice(0, 5)} />
-      <TopPerformersTable title="Top 5 Contractors" nameHeader="Contractor" rows={contractorPerformance.slice(0, 5)} />
+      <TopBranchesTable rows={topBranches(wonProjects, 5)} />
+      <TopCountiesTable rows={topCounties(wonProjects, 3)} />
 
       <div className="space-y-3">
         <h2 className="text-lg font-medium">Browse</h2>
