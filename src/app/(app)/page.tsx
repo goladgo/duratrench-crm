@@ -2,11 +2,12 @@ import Link from "next/link";
 import { Building2, ChevronLeft, ChevronRight, FileText, PlusCircle, Users, Utensils } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SalesChart } from "@/components/sales-chart";
 import { WeeklyPlannerBoard } from "@/components/weekly-planner-board";
 import { listLocations } from "@/lib/queries/locations";
 import { listPlannedVisits, listUpcomingLunchLearns } from "@/lib/queries/planner";
-import { getMonthlySales } from "@/lib/queries/projects";
+import { getContractorPerformance, getDistributorPerformance, getMonthlySales } from "@/lib/queries/projects";
 import { TERRITORY_LABELS } from "@/lib/territory";
 import { getRepTerritories } from "@/lib/reps";
 import { createClient } from "@/lib/supabase/server";
@@ -30,6 +31,57 @@ const SHORTCUTS = [
 
 const WEEK_PARAM_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+function formatMoney(value: number | null) {
+  if (value == null) return "—";
+  return value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+}
+
+function TopPerformersTable({
+  title,
+  nameHeader,
+  rows,
+}: {
+  title: string;
+  nameHeader: string;
+  rows: { company_id: string; company_name: string; wins_count: number; won_value: number | null }[];
+}) {
+  return (
+    <div className="space-y-3">
+      <h2 className="text-lg font-medium">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No projects won yet.</p>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{nameHeader}</TableHead>
+                  <TableHead className="text-right">Projects Won</TableHead>
+                  <TableHead className="text-right">$ Won</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => (
+                  <TableRow key={r.company_id}>
+                    <TableCell>
+                      <Link href={`/companies/${r.company_id}`} className="hover:underline">
+                        {r.company_name}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-right">{r.wins_count}</TableCell>
+                    <TableCell className="text-right">{formatMoney(r.won_value)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -45,11 +97,21 @@ export default async function DashboardPage({
   const isCurrentWeek = weekStart === defaultWeekStart;
 
   const supabase = await createClient();
-  const [locations, plannedVisits, upcomingLunchLearns, monthlySales, { data: { user } }] = await Promise.all([
+  const [
+    locations,
+    plannedVisits,
+    upcomingLunchLearns,
+    monthlySales,
+    distributorPerformance,
+    contractorPerformance,
+    { data: { user } },
+  ] = await Promise.all([
     listLocations(),
     listPlannedVisits(weekStart, weekEnd),
     listUpcomingLunchLearns(6),
     getMonthlySales(salesYear),
+    getDistributorPerformance(),
+    getContractorPerformance(),
     supabase.auth.getUser(),
   ]);
 
@@ -169,6 +231,9 @@ export default async function DashboardPage({
         </div>
         <SalesChart months={monthlySales} year={salesYear} />
       </div>
+
+      <TopPerformersTable title="Top 5 Distributors" nameHeader="Distributor" rows={distributorPerformance.slice(0, 5)} />
+      <TopPerformersTable title="Top 5 Contractors" nameHeader="Contractor" rows={contractorPerformance.slice(0, 5)} />
 
       <div className="space-y-3">
         <h2 className="text-lg font-medium">Browse</h2>

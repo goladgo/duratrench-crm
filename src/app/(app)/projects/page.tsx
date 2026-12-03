@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProjectFormDialog } from "@/components/project-form-dialog";
 import { ProjectStageButton } from "@/components/project-stage-button";
 import { MarkProjectWonDialog } from "@/components/mark-project-won-dialog";
@@ -30,9 +29,8 @@ const PROJECT_STAGE_VARIANT: Record<ProjectStage, "default" | "secondary" | "des
   lost: "destructive",
 };
 
-const STAGE_TABS: { value: "all" | ProjectStage; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "quoted", label: "Quoted" },
+const STAGE_SECTIONS: { value: ProjectStage; label: string }[] = [
+  { value: "quoted", label: "Open" },
   { value: "won", label: "Won" },
   { value: "lost", label: "Lost" },
 ];
@@ -111,34 +109,25 @@ export default async function ProjectsPage() {
 
       <OdisImportCard />
 
-      <Tabs defaultValue="all">
-        <TabsList>
-          {STAGE_TABS.map((t) => {
-            const count = t.value === "all" ? projects.length : projects.filter((p) => p.stage === t.value).length;
-            return (
-              <TabsTrigger key={t.value} value={t.value}>
-                {t.label} ({count})
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-        {STAGE_TABS.map((t) => {
-          const filtered = t.value === "all" ? projects : projects.filter((p) => p.stage === t.value);
-          return (
-            <TabsContent key={t.value} value={t.value} className="pt-4">
-              {filtered.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Nothing here yet.</p>
-              ) : (
-                <div className="max-h-[560px] divide-y overflow-y-auto rounded-lg border">
-                  {filtered.map((p) => (
-                    <ProjectRow key={p.id} project={p} locations={quoteLocations} contacts={quoteContacts} />
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-          );
-        })}
-      </Tabs>
+      {STAGE_SECTIONS.map((s) => {
+        const filtered = projects.filter((p) => p.stage === s.value);
+        return (
+          <div key={s.value} className="space-y-3">
+            <h2 className="text-lg font-medium">
+              {s.label} ({filtered.length})
+            </h2>
+            {filtered.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+            ) : (
+              <div className="max-h-[560px] divide-y overflow-y-auto rounded-lg border">
+                {filtered.map((p) => (
+                  <ProjectRow key={p.id} project={p} locations={quoteLocations} contacts={quoteContacts} />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
 
       <div className="space-y-3">
         <h2 className="text-lg font-medium">Distributor Performance</h2>
