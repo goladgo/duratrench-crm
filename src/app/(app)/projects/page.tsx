@@ -49,6 +49,10 @@ function ProjectRow({
   locations: QuoteLocation[];
   contacts: QuoteContact[];
 }) {
+  // In the Won section the badge shows what the job sold for (the winning quote's amount),
+  // since the section heading already says it was won.
+  const soldAmount = project.quotes.find((q) => q.id === project.winning_opportunity_id)?.amount ?? null;
+
   return (
     <div className="flex items-center justify-between gap-3 px-3 py-3 text-sm transition-colors hover:bg-muted/50">
       <Link href={`/projects/${project.id}`} className="min-w-0 flex-1">
@@ -79,7 +83,11 @@ function ProjectRow({
           </>
         )}
         <Badge variant={PROJECT_STAGE_VARIANT[project.stage]} className="shrink-0">
-          {project.stage}
+          {project.stage === "won"
+            ? soldAmount != null
+              ? formatMoney(soldAmount)
+              : "won"
+            : project.stage}
         </Badge>
       </div>
     </div>
