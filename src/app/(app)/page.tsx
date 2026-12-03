@@ -49,7 +49,7 @@ function TopBranchesTable({ rows }: { rows: TopBranchRow[] }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Branch</TableHead>
+                  <TableHead>Performer</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead className="text-right">Projects Won</TableHead>
                   <TableHead className="text-right">$ Won</TableHead>
@@ -61,12 +61,12 @@ function TopBranchesTable({ rows }: { rows: TopBranchRow[] }) {
                     <TableCell>
                       {r.company_id ? (
                         <Link href={`/companies/${r.company_id}`} className="font-medium hover:underline">
-                          {r.company_name}
+                          {r.performer_name}
                         </Link>
                       ) : (
-                        <span className="font-medium">{r.company_name}</span>
+                        <span className="font-medium">{r.performer_name}</span>
                       )}
-                      {r.branch_label && <p className="text-xs text-muted-foreground">{r.branch_label}</p>}
+                      <p className="text-xs text-muted-foreground">{r.detail_label}</p>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{r.kind}</TableCell>
                     <TableCell className="text-right">{r.wins_count}</TableCell>

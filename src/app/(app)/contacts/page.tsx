@@ -9,6 +9,8 @@ import { getRepLabel } from "@/lib/reps";
 import { CompanyFormDialog } from "@/components/company-form-dialog";
 import { SmartScanButton } from "@/components/smart-scan-button";
 import { CheckboxFilter } from "@/components/checkbox-filter";
+import { AreaFilter } from "@/components/area-filter";
+import { areaCounts, filterByArea, parseArea } from "@/lib/areas";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -29,13 +31,14 @@ const isFirm = (category: CompanyCategory) =>
 export default async function ContactsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; q?: string; allReps?: string }>;
+  searchParams: Promise<{ type?: string; q?: string; allReps?: string; area?: string }>;
 }) {
   const params = await searchParams;
   const type: ContactType | undefined =
     params.type === "firms" || params.type === "contractors" ? params.type : undefined;
   const q = params.q?.trim() || undefined;
   const showAllReps = params.allReps === "1";
+  const area = parseArea(params.area);
 
   const supabase = await createClient();
   const {
@@ -50,9 +53,11 @@ export default async function ContactsPage({
 
   const firmCount = searched.filter((e) => isFirm(e.company.category)).length;
   const contractorCount = searched.length - firmCount;
-  const rows = searched.filter((e) =>
+  const typed = searched.filter((e) =>
     type === "firms" ? isFirm(e.company.category) : type === "contractors" ? !isFirm(e.company.category) : true
   );
+  const counts = areaCounts(typed);
+  const rows = area ? filterByArea(typed, area) : typed;
 
   // The cross-rep RPC has no search params (small whole-table read, see migration 0014),
   // so it's filtered by name here. It only ever covers design firms by design.
@@ -65,6 +70,7 @@ export default async function ContactsPage({
     if (next.type) usp.set("type", next.type);
     if (q) usp.set("q", q);
     if (showAllReps) usp.set("allReps", "1");
+    if (area) usp.set("area", area);
     const qs = usp.toString();
     return qs ? `/contacts?${qs}` : "/contacts";
   };
@@ -95,17 +101,27 @@ export default async function ContactsPage({
       <form action="/contacts" className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {type && <input type="hidden" name="type" value={type} />}
         {showAllReps && <input type="hidden" name="allReps" value="1" />}
+        {area && <input type="hidden" name="area" value={area} />}
         <div className="relative flex-1 min-w-[16rem] max-w-md">
           <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             name="q"
-            placeholder="Search firms, branches, or people..."
+            placeholder="Search name, city (e.g. Van Nuys), or person..."
             defaultValue={params.q}
             className="pl-8"
           />
         </div>
         {type !== "contractors" && <CheckboxFilter paramName="allReps" label="Show all reps' firms" />}
       </form>
+
+      {!showAllReps && (
+        <AreaFilter
+          basePath="/contacts"
+          current={area}
+          params={{ type, q, allReps: showAllReps ? "1" : undefined }}
+          counts={counts}
+        />
+      )}
 
       <div className="flex flex-wrap gap-2 text-sm">
         <Link href={filterLink({ type: undefined })}>
@@ -170,7 +186,7 @@ export default async function ContactsPage({
         )
       ) : rows.length === 0 ? (
         <p className="text-muted-foreground">
-          {q ? "No firms, branches, or people match that search." : "No contacts yet. Add a design firm or contractor."}
+          {q || area ? "Nothing matches that search or area." : "No contacts yet. Add a design firm or contractor."}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

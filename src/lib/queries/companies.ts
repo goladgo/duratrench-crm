@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { countyForCity } from "@/lib/top-performers";
 import type {
   CompanyCategory,
   CompanyRollup,
@@ -287,6 +288,8 @@ export interface DirectoryEntry {
   // when the firm only matched on its own name).
   matchedLocations: Location[];
   matchedContacts: (DirectoryContact & { locationLabel: string })[];
+  // Every branch of the company, so the page can filter by area without another query.
+  locations: Location[];
 }
 
 function norm(v: string | null | undefined) {
@@ -310,10 +313,16 @@ async function fetchAll<T>(
 }
 
 export async function listContactsDirectory(search?: string): Promise<DirectoryEntry[]> {
+  return listDirectory(DIRECTORY_CATEGORIES, search);
+}
+
+// Same location/people-aware directory for any set of categories (the Distributors tab
+// uses it too, so "riverside" or "van nuys" finds distributor branches there).
+export async function listDirectory(categories: CompanyCategory[], search?: string): Promise<DirectoryEntry[]> {
   const supabase = await createClient();
 
   const companies = await fetchAll<Company>((from, to) =>
-    supabase.from("companies").select("*").in("category", DIRECTORY_CATEGORIES).order("name").range(from, to)
+    supabase.from("companies").select("*").in("category", categories).order("name").range(from, to)
   );
   if (companies.length === 0) return [];
 
@@ -375,7 +384,9 @@ export function buildDirectoryEntries({
     .map((w) => w.trim())
     .filter(Boolean);
 
-  const locationText = (l: Location) => [l.name, l.city, l.address, l.zip, l.state].map(norm).join(" ");
+  // County is included so "orange county" / "riverside county" also finds branches by region.
+  const locationText = (l: Location) =>
+    [l.name, l.city, l.address, l.zip, l.state, countyForCity(l.city)].map(norm).join(" ");
   const contactText = (c: DirectoryContact) => [c.name, c.title, c.email, c.phone].map(norm).join(" ");
 
   const entries: DirectoryEntry[] = [];
@@ -426,6 +437,7 @@ export function buildDirectoryEntries({
         ({ status: "none", date: null, branchName: null, branchCity: null } as CompanyLunchLearn),
       matchedLocations,
       matchedContacts,
+      locations: companyLocations,
     });
   }
   return entries;

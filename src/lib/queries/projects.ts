@@ -170,6 +170,7 @@ export async function listWonProjects(): Promise<WonProjectSummary[]> {
   type WinningOpp = {
     id: string;
     amount: number | null;
+    contact: { id: string; name: string } | null;
     locations:
       | ({ id: string; name: string; city: string | null; state: string | null } & {
           companies: CompanyRefWithCategory | null;
@@ -181,14 +182,21 @@ export async function listWonProjects(): Promise<WonProjectSummary[]> {
   if (opportunityIds.length > 0) {
     const { data: oppRows, error: oppsError } = await supabase
       .from("opportunities")
-      .select("id, amount, locations(id, name, city, state, companies(id, name, category))")
+      .select("id, amount, contacts(id, name), locations(id, name, city, state, companies(id, name, category))")
       .in("id", opportunityIds);
     if (oppsError) throw new Error(oppsError.message);
 
-    type Row = { id: string; amount: number | null; locations: WinningOpp["locations"] | WinningOpp["locations"][] };
+    type ContactRef = { id: string; name: string };
+    type Row = {
+      id: string;
+      amount: number | null;
+      contacts: ContactRef | ContactRef[] | null;
+      locations: WinningOpp["locations"] | WinningOpp["locations"][];
+    };
     for (const row of (oppRows ?? []) as unknown as Row[]) {
       const loc = Array.isArray(row.locations) ? (row.locations[0] ?? null) : row.locations;
-      oppById.set(row.id, { id: row.id, amount: row.amount, locations: loc });
+      const contact = Array.isArray(row.contacts) ? (row.contacts[0] ?? null) : row.contacts;
+      oppById.set(row.id, { id: row.id, amount: row.amount, contact, locations: loc });
     }
   }
 
@@ -203,6 +211,8 @@ export async function listWonProjects(): Promise<WonProjectSummary[]> {
       winner_company_id: loc?.companies?.id ?? null,
       winner_company_name: loc?.companies?.name ?? null,
       winner_company_category: (loc?.companies?.category as WonProjectSummary["winner_company_category"]) ?? null,
+      winner_contact_id: opp?.contact?.id ?? null,
+      winner_contact_name: opp?.contact?.name ?? null,
       winner_location_id: loc?.id ?? null,
       winner_location_name: loc?.name ?? null,
       winner_location_city: loc?.city ?? null,

@@ -71,8 +71,10 @@ export function countyForCity(city: string | null): string | null {
 export interface TopBranchRow {
   key: string;
   company_id: string | null;
-  company_name: string;
-  branch_label: string | null;
+  // The person who closed the work (falls back to the company when no contact is on the quote).
+  performer_name: string;
+  // "Company · Branch · City" shown under the person.
+  detail_label: string;
   kind: string;
   wins_count: number;
   won_value: number;
@@ -90,21 +92,23 @@ function sortByValue<T extends { won_value: number; wins_count: number }>(rows: 
   return rows.sort((a, b) => b.won_value - a.won_value || b.wins_count - a.wins_count);
 }
 
-// Won projects rolled up per winning branch (one row per location, so a company can appear
-// more than once when different branches each close business), ranked by $ won.
+// Won projects rolled up per performer -- the contact on the winning quote -- ranked by
+// $ won. A project with no contact on its winning quote is grouped by branch instead.
 export function topBranches(won: WonProjectSummary[], limit: number): TopBranchRow[] {
   const byBranch = new Map<string, TopBranchRow>();
   for (const p of won) {
     if (!p.winner_company_name) continue;
-    const key = p.winner_location_id ?? `company:${p.winner_company_id}`;
+    const key = p.winner_contact_id ?? `branch:${p.winner_location_id ?? p.winner_company_id}`;
     let row = byBranch.get(key);
     if (!row) {
-      const branch = [p.winner_location_name, p.winner_location_city].filter(Boolean);
+      const detail = [p.winner_company_name, p.winner_location_name, p.winner_location_city].filter(
+        (v, i, all): v is string => !!v && all.indexOf(v) === i
+      );
       row = {
         key,
         company_id: p.winner_company_id,
-        company_name: p.winner_company_name,
-        branch_label: branch.length > 0 ? branch.join(" · ") : null,
+        performer_name: p.winner_contact_name ?? p.winner_company_name,
+        detail_label: detail.join(" · "),
         kind: p.winner_company_category ? (KIND_LABEL[p.winner_company_category] ?? p.winner_company_category) : "—",
         wins_count: 0,
         won_value: 0,
