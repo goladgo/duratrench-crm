@@ -128,3 +128,22 @@
     @apply font-sans;
   }
 }
+/* Desktop "Wide view": card grids that are 3-up in the standard layout get more columns on big
+   screens. Written as plain, unlayered CSS keyed to the layout's data-view attribute so every
+   existing card grid (distributors, contacts, dashboard, company pages) picks it up without edits,
+   and it can never apply below 1280px, so phones and small windows are untouched. */
+@media (min-width: 1280px) {
+  [data-view="wide"] .lg\:grid-cols-3 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1536px) {
+  [data-view="wide"] .lg\:grid-cols-3 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1920px) {
+  [data-view="wide"] .lg\:grid-cols-3 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
