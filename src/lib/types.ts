@@ -86,6 +86,7 @@ export interface Project {
   rep_id: string;
   name: string;
   notes: string | null;
+  address: string | null;
   stage: ProjectStage;
   specifying_company_id: string | null;
   winning_opportunity_id: string | null;
