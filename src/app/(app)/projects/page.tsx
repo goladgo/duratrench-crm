@@ -7,6 +7,7 @@ import { ProjectStageButton } from "@/components/project-stage-button";
 import { MarkProjectWonDialog } from "@/components/mark-project-won-dialog";
 import { AddProjectQuoteDialog } from "@/components/add-project-quote-dialog";
 import { OdisImportCard } from "@/components/odis-import-card";
+import { OdisQuoteImportCard } from "@/components/odis-quote-import-card";
 import { markProjectLost } from "@/lib/actions/projects";
 import { XCircle } from "lucide-react";
 import {
@@ -116,6 +117,7 @@ export default async function ProjectsPage() {
       </div>
 
       <OdisImportCard />
+      <OdisQuoteImportCard />
 
       {STAGE_SECTIONS.map((s) => {
         const filtered = projects.filter((p) => p.stage === s.value);

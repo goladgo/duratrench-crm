@@ -62,6 +62,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <div className="space-y-2">
           <Badge variant={STAGE_VARIANT[project.stage]}>{project.stage}</Badge>
           <h1 className="text-2xl font-semibold">{project.name}</h1>
+          {project.address && <p className="text-sm text-muted-foreground">{project.address}</p>}
           {project.odis_id && (
             <p className="text-sm text-muted-foreground">
               ODIS #{project.odis_id}

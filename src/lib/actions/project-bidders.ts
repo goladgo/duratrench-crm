@@ -183,6 +183,8 @@ export type ApplyBiddersResult =
       newCompanies: number;
       newBranches: number;
       failures: string[];
+      // Where each saved person ended up, so callers (e.g. the quote import) can attach a quote.
+      resolved: { name: string; contactId: string; locationId: string }[];
     };
 
 // Step 2: save. Every bidder ends up as a contact at a branch (created if needed) and a row in
@@ -211,6 +213,7 @@ export async function applyBidders(projectId: string, input: ApplyBiddersInput):
   let newCompanies = 0;
   let newBranches = 0;
   const failures: string[] = [];
+  const resolved: { name: string; contactId: string; locationId: string }[] = [];
 
   for (const d of parsed.data) {
     const { row } = d;
@@ -337,12 +340,13 @@ export async function applyBidders(projectId: string, input: ApplyBiddersInput):
       continue;
     }
     added++;
+    resolved.push({ name: row.name, contactId, locationId });
   }
 
   revalidatePath(`/projects/${projectId}`);
   revalidatePath("/projects");
   revalidatePath("/companies");
-  return { added, newContacts, newCompanies, newBranches, failures };
+  return { added, newContacts, newCompanies, newBranches, failures, resolved };
 }
 
 // ---- Remove / win -----------------------------------------------------------------------------
