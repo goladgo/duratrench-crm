@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Briefcase, Building2, FileText, LayoutDashboard, PlusCircle, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/login/actions";
+import { ViewToggle } from "@/components/view-toggle";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -11,10 +12,12 @@ const NAV_ITEMS = [
   { href: "/reports", label: "Reports", icon: FileText },
 ];
 
-export function TopNav({ email }: { email: string | null }) {
+export function TopNav({ email, wide = false }: { email: string | null; wide?: boolean }) {
   return (
     <header className="hidden border-b bg-background md:block">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+      <div
+        className={`mx-auto flex items-center justify-between py-3 ${wide ? "max-w-none px-8" : "max-w-6xl px-6"}`}
+      >
         <div className="flex items-center gap-8">
           <Link href="/" className="font-semibold">
             DuraTrench
@@ -29,6 +32,7 @@ export function TopNav({ email }: { email: string | null }) {
           </nav>
         </div>
         <div className="flex items-center gap-3">
+          <ViewToggle wide={wide} />
           <Button
             size="sm"
             nativeButton={false}
