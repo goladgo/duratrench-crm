@@ -15,6 +15,7 @@ import { QuoteContactDialog } from "@/components/quote-contact-dialog";
 import { DeleteButton } from "@/components/delete-button";
 import { LunchLearnCard } from "@/components/lunch-learn-card";
 import { LocationStatusSelect } from "@/components/location-status-select";
+import { EditLocationDialog } from "@/components/edit-location-dialog";
 import { deleteContact } from "@/lib/actions/contacts";
 import { deleteVisitNote } from "@/lib/actions/visits";
 import { deleteOpportunity } from "@/lib/actions/opportunities";
@@ -95,6 +96,8 @@ export default async function LocationProfilePage({ params }: { params: Promise<
             </p>
           )}
         </div>
+        <div className="flex items-center gap-2">
+        <EditLocationDialog location={location} />
         <DeleteButton
           action={deleteLocation}
           args={[location.id, location.company_id]}
@@ -103,6 +106,7 @@ export default async function LocationProfilePage({ params }: { params: Promise<
           label="Delete Location"
           confirmMessage={`Delete "${location.name}"? This also deletes its ${contacts.length} contact(s), ${visitNotes.length} logged activit${visitNotes.length === 1 ? "y" : "ies"}, and ${opportunities.length} quote(s)/spec(s). This can't be undone.`}
         />
+        </div>
       </div>
 
       {showsLunchLearn && (

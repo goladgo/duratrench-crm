@@ -68,6 +68,32 @@ export async function createLocation(_prevState: FormState, formData: FormData):
   return { success: true };
 }
 
+export async function updateLocationDetails(_prevState: FormState, formData: FormData): Promise<FormState> {
+  const locationId = String(formData.get("location_id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim() || null;
+  const city = String(formData.get("city") ?? "").trim() || null;
+  const state = String(formData.get("state") ?? "").trim() || null;
+  const zip = String(formData.get("zip") ?? "").trim() || null;
+
+  if (!locationId) return { error: "Missing location." };
+  if (!name) return { error: "Name is required." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("locations")
+    .update({ name, address, city, state, zip })
+    .eq("id", locationId)
+    .select("company_id")
+    .single();
+  if (error) return { error: error.message };
+
+  revalidatePath(`/locations/${locationId}`);
+  revalidatePath("/");
+  if (data?.company_id) revalidatePath(`/companies/${data.company_id}`);
+  return { success: true };
+}
+
 export async function updateLocationStatus(
   locationId: string,
   status: LocationStatus,
