@@ -1,19 +1,4 @@
 import { createClient } from "@/lib/supabase/server";
-import type { PlannedVisitWithLocation } from "@/lib/types";
-
-export async function listPlannedVisits(startDate: string, endDate: string) {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("planned_visits")
-    .select("*, locations(id, name, city, state, territory_region, companies(id, name, category))")
-    .gte("planned_date", startDate)
-    .lte("planned_date", endDate)
-    .order("planned_date")
-    .order("position");
-
-  if (error) throw new Error(error.message);
-  return (data ?? []) as unknown as PlannedVisitWithLocation[];
-}
 
 export interface UpcomingLunchLearn {
   locationId: string;

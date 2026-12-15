@@ -169,6 +169,20 @@ export interface PlannedVisitWithLocation extends PlannedVisit {
     | null;
 }
 
+export interface Task {
+  id: string;
+  rep_id: string;
+  title: string;
+  due_date: string | null;
+  location_id: string | null;
+  completed_at: string | null;
+  created_at: string;
+}
+
+export interface TaskWithLocation extends Task {
+  locations: Pick<Location, "id" | "name" | "city"> | null;
+}
+
 export interface CompanyRollup {
   company_id: string;
   rep_id: string;
