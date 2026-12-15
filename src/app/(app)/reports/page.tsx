@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CalendarCheck, DollarSign, FileText, Mail, MapPin, Phone, Trophy } from "lucide-react";
+import { CalendarCheck, DollarSign, FileText, ListChecks, Mail, MapPin, Phone, Trophy } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getLastReportRunForRep } from "@/lib/queries/reports";
 import { getRepReportFloor, getRepTerritories } from "@/lib/reps";
@@ -91,6 +91,7 @@ export default async function ReportsPage({
     feed.counts.call ? `${feed.counts.call} call${feed.counts.call === 1 ? "" : "s"}` : null,
     feed.counts.email ? `${feed.counts.email} email${feed.counts.email === 1 ? "" : "s"}` : null,
     feed.counts.opportunity ? `${feed.counts.opportunity} quote${feed.counts.opportunity === 1 ? "" : "s"}` : null,
+    feed.counts.task ? `${feed.counts.task} task${feed.counts.task === 1 ? "" : "s"} done` : null,
   ].filter((p): p is string => p != null);
 
   return (
@@ -139,6 +140,24 @@ export default async function ReportsPage({
                           {item.amount != null ? ` — ${formatMoney(item.amount)}` : ""}
                           {item.stage ? ` · ${item.stage}` : ""}
                         </p>
+                      </div>
+                    </div>
+                  );
+                }
+                if (item.entryType === "task") {
+                  return (
+                    <div key={`task-${item.id}`} className="flex gap-3 border-b pb-3 last:border-b-0 last:pb-0">
+                      <ListChecks className="mt-0.5 size-4 shrink-0 text-primary" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                          <p className="text-sm font-medium">
+                            Task done{item.companyName ? ` · ${item.companyName}` : ""}
+                            {item.locationName ? ` (${item.locationName})` : ""}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{formatShortLabel(item.date)}</p>
+                        </div>
+                        {item.contactName && <p className="text-xs text-muted-foreground">{item.contactName}</p>}
+                        <p className="text-sm text-muted-foreground">{item.title}</p>
                       </div>
                     </div>
                   );

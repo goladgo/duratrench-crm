@@ -36,7 +36,7 @@ function companyAndLocationName(loc: LocationJoin): { companyName: string; locat
 // (visit_notes) or a quote/spec (opportunities), sorted together by date so the card reads
 // as one chronological rundown instead of two disconnected lists. Quote-only fields are
 // null on activity rows and vice versa.
-export type FeedEntryType = ActivityType | "opportunity";
+export type FeedEntryType = ActivityType | "opportunity" | "task";
 
 export interface WeeklyFeedItem {
   id: string;
@@ -56,13 +56,22 @@ export interface WeeklyFeedItem {
 
 export interface WeeklyActivityFeed {
   items: WeeklyFeedItem[];
-  counts: { visit: number; call: number; email: number; opportunity: number };
+  counts: { visit: number; call: number; email: number; opportunity: number; task: number };
+}
+
+// Tasks show up in the feed on the day they were completed (in Pacific time).
+function pacificDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 }
 
 export async function getWeeklyActivityFeed(week: CurrentWeek): Promise<WeeklyActivityFeed> {
   const supabase = await createClient();
 
-  const [activityRes, quoteRes] = await Promise.all([
+  // completed_at is a timestamp; fetch a day of slack either side, then keep exact Pacific dates.
+  const taskFrom = formatISODate(addDays(parseISODate(week.start), -1));
+  const taskTo = formatISODate(addDays(parseISODate(week.end), 2));
+
+  const [activityRes, quoteRes, taskRes] = await Promise.all([
     supabase
       .from("visit_notes")
       .select("id, activity_type, visit_date, notes, created_at, contacts(name), locations(name, companies(name))")
@@ -79,9 +88,18 @@ export async function getWeeklyActivityFeed(week: CurrentWeek): Promise<WeeklyAc
       .lte("quote_date", week.end)
       .order("quote_date", { ascending: false })
       .order("created_at", { ascending: false }),
+    supabase
+      .from("tasks")
+      .select(
+        "id, title, completed_at, created_at, requester_name, requester_company, contacts(name), locations(name, companies(name))"
+      )
+      .not("completed_at", "is", null)
+      .gte("completed_at", taskFrom)
+      .lt("completed_at", taskTo),
   ]);
   if (activityRes.error) throw new Error(activityRes.error.message);
   if (quoteRes.error) throw new Error(quoteRes.error.message);
+  if (taskRes.error) throw new Error(taskRes.error.message);
 
   type ActivityJoin = {
     id: string;
@@ -141,13 +159,45 @@ export async function getWeeklyActivityFeed(week: CurrentWeek): Promise<WeeklyAc
     };
   });
 
-  const items = [...activityItems, ...quoteItems].sort(
+  type TaskJoin = {
+    id: string;
+    title: string;
+    completed_at: string;
+    created_at: string;
+    requester_name: string | null;
+    requester_company: string | null;
+    contacts: { name: string } | { name: string }[] | null;
+    locations: LocationJoin;
+  };
+  const taskItems: WeeklyFeedItem[] = [];
+  for (const r of (taskRes.data ?? []) as unknown as TaskJoin[]) {
+    const date = pacificDate(r.completed_at);
+    if (date < week.start || date > week.end) continue;
+    const { companyName, locationName } = companyAndLocationName(r.locations);
+    taskItems.push({
+      id: r.id,
+      entryType: "task",
+      date,
+      createdAt: r.completed_at,
+      companyName: companyName || r.requester_company || "",
+      locationName,
+      contactName: one(r.contacts)?.name ?? r.requester_name,
+      notes: null,
+      opportunityKind: null,
+      stage: null,
+      amount: null,
+      title: r.title,
+    });
+  }
+
+  const items = [...activityItems, ...quoteItems, ...taskItems].sort(
     (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
   );
 
-  const counts = { visit: 0, call: 0, email: 0, opportunity: 0 };
+  const counts = { visit: 0, call: 0, email: 0, opportunity: 0, task: 0 };
   for (const item of items) {
     if (item.entryType === "opportunity") counts.opportunity += 1;
+    else if (item.entryType === "task") counts.task += 1;
     else counts[item.entryType] += 1;
   }
 

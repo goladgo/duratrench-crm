@@ -280,21 +280,48 @@ function AddContactDialog({ task, plan }: { task: TaskWithLocation; plan: Bidder
   );
 }
 
-// Drop the ODIS quote PDF for this request: the existing PDF import, run from the task. Saving
-// the quote ties it to the contact and project, and closes the task.
-function DropQuoteDialog({ task }: { task: TaskWithLocation }) {
-  const [open, setOpen] = useState(false);
+// "Done with this task, here's the quote": the existing ODIS PDF import, run from the task. Saving
+// the quote ties it to the contact and project and closes the task. Opened by ticking the task's
+// circle or by the Drop quote PDF button; "Done without a quote" completes it with no PDF.
+function CompleteWithQuoteDialog({
+  task,
+  open,
+  onOpenChange,
+}: {
+  task: TaskWithLocation;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  function completeWithoutQuote() {
+    setError(null);
+    startTransition(async () => {
+      const result = await setTaskCompleted(task.id, true);
+      if (result.error) setError(result.error);
+      else onOpenChange(false);
+    });
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="xs" />}>
-        <FileUp className="size-3.5" />
-        Drop quote PDF
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Quote for {task.project_name || task.title}</DialogTitle>
+          <DialogTitle>Done with this task — drop the quote</DialogTitle>
         </DialogHeader>
-        <OdisQuoteImportCard embedded taskId={task.id} onDone={() => setOpen(false)} />
+        <p className="text-sm text-muted-foreground">
+          {task.project_name || task.title}. Choose the ODIS quote PDF and it will be saved to the project and
+          contact, and this task will be completed.
+        </p>
+        <OdisQuoteImportCard embedded taskId={task.id} onDone={() => onOpenChange(false)} />
+        <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+          <Button variant="outline" size="sm" disabled={pending} onClick={completeWithoutQuote}>
+            {pending && <Loader2 className="size-4 animate-spin" />}
+            Done without a quote
+          </Button>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -310,6 +337,7 @@ function TaskRow({
   plan: BidderPlanItem | undefined;
 }) {
   const [pending, startTransition] = useTransition();
+  const [completeOpen, setCompleteOpen] = useState(false);
   const done = task.completed_at != null;
   const overdue = !done && task.due_date != null && task.due_date < today;
   const loc = task.locations;
@@ -322,7 +350,11 @@ function TaskRow({
       <button
         type="button"
         disabled={pending}
-        onClick={() => startTransition(async () => void (await setTaskCompleted(task.id, !done)))}
+        onClick={() => {
+          // A quote request opens "done — drop the quote" instead of just closing.
+          if (isRequest && !done) setCompleteOpen(true);
+          else startTransition(async () => void (await setTaskCompleted(task.id, !done)));
+        }}
         className={cn(
           "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors disabled:opacity-50",
           done ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50 hover:border-primary"
@@ -387,10 +419,16 @@ function TaskRow({
                 {!linked && !known && plan && !plan.internal && task.requester_name && (
                   <AddContactDialog task={task} plan={plan} />
                 )}
-                <DropQuoteDialog task={task} />
+                <Button size="xs" onClick={() => setCompleteOpen(true)}>
+                  <FileUp className="size-3.5" />
+                  Drop quote PDF
+                </Button>
               </div>
             )}
           </div>
+        )}
+        {isRequest && !done && (
+          <CompleteWithQuoteDialog task={task} open={completeOpen} onOpenChange={setCompleteOpen} />
         )}
       </div>
       <button

@@ -68,6 +68,7 @@ export async function setTaskCompleted(id: string, completed: boolean): Promise<
     .eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/");
+  revalidatePath("/reports");
   return {};
 }
 
