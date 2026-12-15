@@ -140,6 +140,7 @@ export function OdisQuoteImportCard({
         choice: s.choice,
         companyId: p.bidder.company?.id ?? null,
         category: (s.category || null) as "distributor" | "contractor" | null,
+        branchHint: p.bidder.branchHint,
       };
     });
     if (payload.length === 0) {
@@ -328,6 +329,9 @@ export function OdisQuoteImportCard({
                       {p.match ? "Project already in the CRM" : "Project not in the CRM yet"}
                       {p.bidder.existingContact ? " · a quote from this branch on this project will be updated, not duplicated" : ""}
                     </p>
+                  )}
+                  {!skipped && p.bidder.matchReason && (
+                    <p className="text-xs text-muted-foreground">{p.bidder.matchReason}</p>
                   )}
                   {needsBranch && !needsProject && (
                     <p className="text-xs font-medium text-amber-700 dark:text-amber-400">

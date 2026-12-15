@@ -191,6 +191,7 @@ const itemSchema = z.object({
   choice: z.string().regex(/^(new-branch|new-company|loc:[0-9a-fA-F-]{36})$/),
   companyId: z.string().uuid().nullable(),
   category: z.enum(["distributor", "contractor"]).nullable(),
+  branchHint: z.string().max(200).nullable().optional(),
 });
 
 const applySchema = z.array(itemSchema).max(50);
@@ -303,7 +304,13 @@ export async function applyQuoteImport(input: ApplyQuotesInput, taskId?: string)
 
     // 2. Bidder -> contact at a branch
     const bidderResult = await applyBidders(projectId, [
-      { row: item.bidder, choice: item.choice, companyId: item.companyId, category: item.category },
+      {
+        row: item.bidder,
+        choice: item.choice,
+        companyId: item.companyId,
+        category: item.category,
+        branchHint: item.branchHint ?? null,
+      },
     ]);
     if ("error" in bidderResult) {
       failures.push(`${item.projectName}: ${bidderResult.error}`);

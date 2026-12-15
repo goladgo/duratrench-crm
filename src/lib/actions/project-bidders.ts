@@ -170,6 +170,9 @@ const decisionSchema = z.object({
   choice: z.string().regex(/^(new-branch|new-company|loc:[0-9a-fA-F-]{36})$/),
   companyId: z.string().uuid().nullable(),
   category: z.enum(["distributor", "contractor"]).nullable(),
+  // The branch part of the name as the preview worked it out (e.g. "Santa Ana" from "Reece Santa
+  // Ana"); used as the new branch's city when it has no explicit "Company - Branch" dash.
+  branchHint: z.string().max(200).nullable().optional(),
 });
 
 const applySchema = z.array(decisionSchema).max(100);
@@ -221,7 +224,8 @@ export async function applyBidders(projectId: string | null, input: ApplyBidders
 
   for (const d of parsed.data) {
     const { row } = d;
-    const { base, hint } = splitCompany(row.company);
+    const { base, hint: splitHint } = splitCompany(row.company);
+    const hint = d.branchHint?.trim() || splitHint;
 
     // 1. Resolve the branch.
     let locationId: string | null = null;

@@ -209,6 +209,7 @@ function AddContactDialog({ task, plan }: { task: TaskWithLocation; plan: Bidder
         choice,
         companyId: plan.company?.id ?? null,
         category: (category || null) as "distributor" | "contractor" | null,
+        branchHint: plan.branchHint,
       });
       if (result.error) setError(result.error);
       else setOpen(false);

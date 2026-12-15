@@ -126,6 +126,7 @@ export function ImportBiddersCard({ projectId }: { projectId: string }) {
       choice: state[i.key].choice,
       companyId: i.company?.id ?? null,
       category: (state[i.key].category || null) as "distributor" | "contractor" | null,
+      branchHint: i.branchHint,
     }));
     if (payload.length === 0) {
       toast("Nothing selected to add.");
