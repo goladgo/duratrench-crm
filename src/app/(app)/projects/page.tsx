@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,8 +9,8 @@ import { MarkProjectWonDialog } from "@/components/mark-project-won-dialog";
 import { AddProjectQuoteDialog } from "@/components/add-project-quote-dialog";
 import { OdisImportCard } from "@/components/odis-import-card";
 import { OdisQuoteImportCard } from "@/components/odis-quote-import-card";
-import { markProjectLost } from "@/lib/actions/projects";
-import { XCircle } from "lucide-react";
+import { markFinalStage, markProjectLost, unmarkFinalStage } from "@/lib/actions/projects";
+import { Flag, Undo2, XCircle } from "lucide-react";
 import {
   getContractorPerformance,
   getDistributorPerformance,
@@ -74,6 +75,21 @@ function ProjectRow({
               defaultAmount={project.odis_price}
             />
             <MarkProjectWonDialog projectId={project.id} quotes={project.quotes} />
+            {project.final_stage ? (
+              <ProjectStageButton
+                action={unmarkFinalStage}
+                projectId={project.id}
+                label="Back to Open"
+                icon={<Undo2 className="size-4" />}
+              />
+            ) : (
+              <ProjectStageButton
+                action={markFinalStage}
+                projectId={project.id}
+                label="Final stage"
+                icon={<Flag className="size-4" />}
+              />
+            )}
             <ProjectStageButton
               action={markProjectLost}
               projectId={project.id}
@@ -106,6 +122,10 @@ export default async function ProjectsPage() {
     listQuoteContacts(),
   ]);
 
+  const finalStage = projects.filter((p) => p.stage === "quoted" && p.final_stage);
+  // Forecast total: each project's ODIS price, else its highest quote (quotes come sorted by amount).
+  const finalStageTotal = finalStage.reduce((sum, p) => sum + (p.odis_price ?? p.quotes[0]?.amount ?? 0), 0);
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-2">
@@ -120,22 +140,53 @@ export default async function ProjectsPage() {
       <OdisQuoteImportCard />
 
       {STAGE_SECTIONS.map((s) => {
-        const filtered = projects.filter((p) => p.stage === s.value);
+        // Open projects flagged as final stage move to their own section just below Open.
+        const filtered = projects.filter(
+          (p) => p.stage === s.value && !(s.value === "quoted" && p.final_stage)
+        );
         return (
-          <div key={s.value} className="space-y-3">
-            <h2 className="text-lg font-medium">
-              {s.label} ({filtered.length})
-            </h2>
-            {filtered.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing here yet.</p>
-            ) : (
-              <div className="max-h-[560px] divide-y overflow-y-auto rounded-lg border">
-                {filtered.map((p) => (
-                  <ProjectRow key={p.id} project={p} locations={quoteLocations} contacts={quoteContacts} />
-                ))}
+          <Fragment key={s.value}>
+            <div className="space-y-3">
+              <h2 className="text-lg font-medium">
+                {s.label} ({filtered.length})
+              </h2>
+              {filtered.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+              ) : (
+                <div className="max-h-[560px] divide-y overflow-y-auto rounded-lg border">
+                  {filtered.map((p) => (
+                    <ProjectRow key={p.id} project={p} locations={quoteLocations} contacts={quoteContacts} />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {s.value === "quoted" && (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <h2 className="text-lg font-medium">
+                    Final Stage ({finalStage.length})
+                  </h2>
+                  {finalStage.length > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Likely to close: <span className="font-medium text-foreground">{formatMoney(finalStageTotal)}</span>
+                    </p>
+                  )}
+                </div>
+                {finalStage.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Nothing here yet. Use the Final stage button on an open project you expect to close soon.
+                  </p>
+                ) : (
+                  <div className="max-h-[560px] divide-y overflow-y-auto rounded-lg border">
+                    {finalStage.map((p) => (
+                      <ProjectRow key={p.id} project={p} locations={quoteLocations} contacts={quoteContacts} />
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-          </div>
+          </Fragment>
         );
       })}
 

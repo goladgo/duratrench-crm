@@ -95,6 +95,7 @@ export interface Project {
   odis_status: string | null;
   odis_price: number | null;
   odis_follow_up_date: string | null;
+  final_stage: boolean;
   created_at: string;
 }
 

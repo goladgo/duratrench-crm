@@ -70,11 +70,29 @@ export async function markProjectLost(id: string): Promise<{ error?: string }> {
   return {};
 }
 
+// Flag an open project as being in the final stage (likely to close soon), or put it back in Open.
+async function setFinalStage(id: string, value: boolean): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("projects").update({ final_stage: value }).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${id}`);
+  return {};
+}
+
+export async function markFinalStage(id: string): Promise<{ error?: string }> {
+  return setFinalStage(id, true);
+}
+
+export async function unmarkFinalStage(id: string): Promise<{ error?: string }> {
+  return setFinalStage(id, false);
+}
+
 export async function reopenProject(id: string): Promise<{ error?: string }> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("projects")
-    .update({ stage: "quoted", winning_opportunity_id: null, won_at: null })
+    .update({ stage: "quoted", winning_opportunity_id: null, won_at: null, final_stage: false })
     .eq("id", id);
   if (error) return { error: error.message };
   revalidatePath(`/projects/${id}`);
