@@ -177,10 +177,20 @@ export interface Task {
   location_id: string | null;
   completed_at: string | null;
   created_at: string;
+  // Filled in for quote-request tasks created by the Outlook scan.
+  requester_name: string | null;
+  requester_email: string | null;
+  requester_phone: string | null;
+  requester_company: string | null;
+  project_name: string | null;
+  email_link: string | null;
+  contact_id: string | null;
+  project_id: string | null;
 }
 
 export interface TaskWithLocation extends Task {
   locations: Pick<Location, "id" | "name" | "city"> | null;
+  contacts: Pick<Contact, "id" | "name" | "phone" | "email"> | null;
 }
 
 export interface CompanyRollup {

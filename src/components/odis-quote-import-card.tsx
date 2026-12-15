@@ -43,9 +43,19 @@ function isResolved(s: RowState): boolean {
 
 // Upload the quote PDFs exported from ODIS. Claude reads project name, location, Total Price and the
 // bidder; you review where each one lands, then they are saved as projects + quotes.
-export function OdisQuoteImportCard() {
+// With taskId (used inside a quote-request task), the task is closed and tied to the saved quote;
+// `embedded` skips the open/close chrome because the caller supplies its own dialog.
+export function OdisQuoteImportCard({
+  taskId,
+  embedded = false,
+  onDone,
+}: {
+  taskId?: string;
+  embedded?: boolean;
+  onDone?: () => void;
+} = {}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(embedded);
   const [plans, setPlans] = useState<QuotePlan[] | null>(null);
   const [state, setState] = useState<Record<string, RowState>>({});
   const [errors, setErrors] = useState<string[]>([]);
@@ -137,7 +147,7 @@ export function OdisQuoteImportCard() {
       return;
     }
     startTransition(async () => {
-      const result = await applyQuoteImport(payload);
+      const result = await applyQuoteImport(payload, taskId);
       if ("error" in result) {
         setErrors([result.error]);
         return;
@@ -152,7 +162,8 @@ export function OdisQuoteImportCard() {
       if (result.failures.length) toast.error(`${result.failures.length} failed. ${result.failures[0]}`);
       if (result.failures.length === 0) {
         reset();
-        setOpen(false);
+        setOpen(embedded);
+        onDone?.();
       }
       router.refresh();
     });
@@ -176,16 +187,18 @@ export function OdisQuoteImportCard() {
             from each one. Nothing is saved until you review it.
           </p>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            reset();
-            setOpen(false);
-          }}
-        >
-          Close
-        </Button>
+        {!embedded && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              reset();
+              setOpen(false);
+            }}
+          >
+            Close
+          </Button>
+        )}
       </div>
 
       {!plans && (

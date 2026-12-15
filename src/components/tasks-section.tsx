@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
-import { Check, ChevronDown, ChevronRight, Loader2, PlusCircle, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, FileUp, Loader2, PlusCircle, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { addTask, deleteTask, setTaskCompleted } from "@/lib/actions/tasks";
+import { OdisQuoteImportCard } from "@/components/odis-quote-import-card";
+import { addTask, addTaskContact, deleteTask, setTaskCompleted } from "@/lib/actions/tasks";
+import type { BidderPlanItem } from "@/lib/bidders/match";
 import { addDays, formatISODate, formatShortLabel, parseISODate } from "@/lib/date-utils";
 import { cn } from "@/lib/utils";
 import type { LocationWithCompany, TaskWithLocation } from "@/lib/types";
@@ -180,11 +182,140 @@ function AddTaskDialog({ today, locations }: { today: string; locations: Locatio
   );
 }
 
-function TaskRow({ task, today }: { task: TaskWithLocation; today: string }) {
+const selectClass =
+  "h-9 w-full rounded-md border border-input bg-background px-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+// Saves a quote requester as a contact: pick their branch (or add one / the company), like the
+// ODIS imports do. Pre-filled from the best match the CRM could find.
+function AddContactDialog({ task, plan }: { task: TaskWithLocation; plan: BidderPlanItem }) {
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState(plan.defaultChoice);
+  const [category, setCategory] = useState<string>(plan.guessedCategory ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const ready = choice !== "" && (choice !== "new-company" || category !== "");
+
+  function save() {
+    setError(null);
+    startTransition(async () => {
+      const result = await addTaskContact(task.id, {
+        row: {
+          name: task.requester_name ?? "",
+          company: task.requester_company ?? "",
+          phone: task.requester_phone,
+          email: task.requester_email,
+        },
+        choice,
+        companyId: plan.company?.id ?? null,
+        category: (category || null) as "distributor" | "contractor" | null,
+      });
+      if (result.error) setError(result.error);
+      else setOpen(false);
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button size="xs" variant="outline" />}>
+        <UserPlus className="size-3.5" />
+        Add contact
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add {task.requester_name} to your contacts</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {task.requester_company || "Unknown company"}
+            {task.requester_phone ? ` · ${task.requester_phone}` : ""}
+            {task.requester_email ? ` · ${task.requester_email}` : ""}
+          </p>
+          <select
+            className={`${selectClass} ${choice === "" ? "border-amber-500" : ""}`}
+            value={choice}
+            onChange={(e) => setChoice(e.target.value)}
+            aria-label="Branch"
+          >
+            {choice === "" && (
+              <option value="" disabled>
+                Choose their branch…
+              </option>
+            )}
+            {plan.branches.map((b) => (
+              <option key={b.id} value={`loc:${b.id}`}>
+                {b.name}
+                {b.city ? ` (${b.city})` : ""}
+              </option>
+            ))}
+            {plan.company && (
+              <option value="new-branch">Add as new branch{plan.branchHint ? `: ${plan.branchHint}` : ""}</option>
+            )}
+            {!plan.company && <option value="new-company">Add “{plan.newCompanyName || "this company"}” as a new company</option>}
+          </select>
+          {choice === "new-company" && (
+            <select
+              className={`${selectClass} ${category === "" ? "border-amber-500" : ""}`}
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-label="Company type"
+            >
+              {category === "" && (
+                <option value="" disabled>
+                  Distributor or contractor?
+                </option>
+              )}
+              <option value="distributor">Distributor</option>
+              <option value="contractor">Contractor</option>
+            </select>
+          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <Button className="w-full" disabled={!ready || pending} onClick={save}>
+            {pending && <Loader2 className="size-4 animate-spin" />}
+            Add contact
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Drop the ODIS quote PDF for this request: the existing PDF import, run from the task. Saving
+// the quote ties it to the contact and project, and closes the task.
+function DropQuoteDialog({ task }: { task: TaskWithLocation }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button size="xs" />}>
+        <FileUp className="size-3.5" />
+        Drop quote PDF
+      </DialogTrigger>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>Quote for {task.project_name || task.title}</DialogTitle>
+        </DialogHeader>
+        <OdisQuoteImportCard embedded taskId={task.id} onDone={() => setOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TaskRow({
+  task,
+  today,
+  plan,
+}: {
+  task: TaskWithLocation;
+  today: string;
+  plan: BidderPlanItem | undefined;
+}) {
   const [pending, startTransition] = useTransition();
   const done = task.completed_at != null;
   const overdue = !done && task.due_date != null && task.due_date < today;
   const loc = task.locations;
+  const isRequest = task.requester_name != null || task.requester_email != null;
+  const linked = task.contacts;
+  const known = plan?.existingContact ?? null;
 
   return (
     <div className="flex items-start gap-3 px-4 py-3">
@@ -215,7 +346,52 @@ function TaskRow({ task, today }: { task: TaskWithLocation; today: string }) {
               {loc.city ? ` · ${loc.city}` : ""}
             </Link>
           )}
+          {task.email_link && (
+            <a href={task.email_link} target="_blank" rel="noreferrer" className="hover:underline">
+              Open email
+            </a>
+          )}
+          {task.project_id && (
+            <Link href={`/projects/${task.project_id}`} className="hover:underline">
+              View project
+            </Link>
+          )}
         </p>
+        {isRequest && (
+          <div className="mt-2 space-y-1.5">
+            <p className="text-xs">
+              {linked ? (
+                <span>
+                  <span className="font-medium">{linked.name}</span>
+                  <span className="text-muted-foreground"> · in your contacts</span>
+                </span>
+              ) : known ? (
+                <span>
+                  <span className="font-medium">{known.name}</span>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · in your contacts{plan?.company ? ` (${plan.company.name})` : ""}
+                  </span>
+                </span>
+              ) : (
+                <span>
+                  <span className="font-medium">{task.requester_name ?? task.requester_email}</span>
+                  <span className="text-muted-foreground">
+                    {task.requester_company ? ` · ${task.requester_company}` : ""} · new contact
+                  </span>
+                </span>
+              )}
+            </p>
+            {!done && (
+              <div className="flex flex-wrap gap-1.5">
+                {!linked && !known && plan && !plan.internal && task.requester_name && (
+                  <AddContactDialog task={task} plan={plan} />
+                )}
+                <DropQuoteDialog task={task} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
       <button
         type="button"
@@ -234,10 +410,12 @@ export function TasksSection({
   tasks,
   locations,
   today,
+  requesterPlans,
 }: {
   tasks: TaskWithLocation[];
   locations: LocationWithCompany[];
   today: string;
+  requesterPlans: Record<string, BidderPlanItem>;
 }) {
   const [showDone, setShowDone] = useState(false);
 
@@ -287,7 +465,7 @@ export function TasksSection({
               <Card>
                 <CardContent className="divide-y p-0">
                   {g.items.map((t) => (
-                    <TaskRow key={t.id} task={t} today={today} />
+                    <TaskRow key={t.id} task={t} today={today} plan={requesterPlans[t.id]} />
                   ))}
                 </CardContent>
               </Card>
@@ -308,7 +486,7 @@ export function TasksSection({
                 <Card>
                   <CardContent className="divide-y p-0">
                     {done.map((t) => (
-                      <TaskRow key={t.id} task={t} today={today} />
+                      <TaskRow key={t.id} task={t} today={today} plan={undefined} />
                     ))}
                   </CardContent>
                 </Card>

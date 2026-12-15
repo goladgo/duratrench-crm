@@ -210,7 +210,53 @@ export type ApplyQuotesResult =
 // right branch (reusing the bidder import), then save the price as a quote. If that branch
 // already has a quote on the project (e.g. a newer ODIS version of the same quote), its amount
 // is updated instead of adding a second one.
-export async function applyQuoteImport(input: ApplyQuotesInput): Promise<ApplyQuotesResult> {
+//
+// Quote-request tasks (from the Outlook scan) close themselves here: the one the import was started
+// from (taskId), plus any open request from the same person for a similar project name.
+type SavedQuote = { projectId: string; contactId: string; email: string | null; projectName: string };
+
+async function closeMatchingTasks(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  saved: SavedQuote[],
+  taskId: string | null
+): Promise<number> {
+  if (saved.length === 0) return 0;
+  const { data } = await supabase
+    .from("tasks")
+    .select("id, title, project_name, requester_email, contact_id")
+    .is("completed_at", null);
+  const open = (data ?? []) as {
+    id: string;
+    title: string;
+    project_name: string | null;
+    requester_email: string | null;
+    contact_id: string | null;
+  }[];
+
+  let closed = 0;
+  const now = new Date().toISOString();
+  for (const t of open) {
+    const hit =
+      t.id === taskId
+        ? saved[0]
+        : saved.find((s) => {
+            if (!t.requester_email && !t.contact_id) return false; // only quote-request tasks
+            const samePerson =
+              (t.contact_id != null && t.contact_id === s.contactId) ||
+              (t.requester_email != null && s.email != null && t.requester_email.toLowerCase() === s.email.toLowerCase());
+            return samePerson && similarity(t.project_name ?? t.title, s.projectName) >= 0.6;
+          });
+    if (!hit) continue;
+    const { error } = await supabase
+      .from("tasks")
+      .update({ completed_at: now, project_id: hit.projectId, contact_id: hit.contactId })
+      .eq("id", t.id);
+    if (!error) closed++;
+  }
+  return closed;
+}
+
+export async function applyQuoteImport(input: ApplyQuotesInput, taskId?: string): Promise<ApplyQuotesResult> {
   const parsed = applySchema.safeParse(input);
   if (!parsed.success) return { error: "Something in the import looked wrong. Upload and preview again." };
 
@@ -225,6 +271,7 @@ export async function applyQuoteImport(input: ApplyQuotesInput): Promise<ApplyQu
   let updatedQuotes = 0;
   let newContacts = 0;
   const failures: string[] = [];
+  const saved: SavedQuote[] = [];
 
   for (const item of parsed.data) {
     // 1. Project
@@ -304,8 +351,12 @@ export async function applyQuoteImport(input: ApplyQuotesInput): Promise<ApplyQu
       if (error) failures.push(`${item.projectName}: ${error.message}`);
       else newQuotes++;
     }
+    saved.push({ projectId, contactId, email: item.bidder.email, projectName: item.projectName });
     revalidatePath(`/locations/${locationId}`);
   }
+
+  const taskIdOk = taskId && /^[0-9a-fA-F-]{36}$/.test(taskId) ? taskId : null;
+  await closeMatchingTasks(supabase, saved, taskIdOk);
 
   revalidatePath("/projects");
   revalidatePath("/");

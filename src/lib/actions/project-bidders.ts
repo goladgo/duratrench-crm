@@ -189,7 +189,9 @@ export type ApplyBiddersResult =
 
 // Step 2: save. Every bidder ends up as a contact at a branch (created if needed) and a row in
 // project_bidders. Nothing here touches quotes.
-export async function applyBidders(projectId: string, input: ApplyBiddersInput): Promise<ApplyBiddersResult> {
+// A null projectId saves the people (branch + contact) without listing them on any project; used
+// when adding a quote requester to the CRM from a task.
+export async function applyBidders(projectId: string | null, input: ApplyBiddersInput): Promise<ApplyBiddersResult> {
   const parsed = applySchema.safeParse(input);
   if (!parsed.success) return { error: "Something in the import looked wrong. Paste and preview again." };
 
@@ -199,8 +201,10 @@ export async function applyBidders(projectId: string, input: ApplyBiddersInput):
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
 
-  const { data: project } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
-  if (!project) return { error: "Couldn't find that project." };
+  if (projectId) {
+    const { data: project } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
+    if (!project) return { error: "Couldn't find that project." };
+  }
 
   const territory: TerritoryRegion = getRepTerritories(user.email, [])[0] ?? "socal";
 
@@ -329,21 +333,23 @@ export async function applyBidders(projectId: string, input: ApplyBiddersInput):
     }
 
     // 3. List them as a bidder on this project (ignore if already listed).
-    const { error: bidderError } = await supabase
-      .from("project_bidders")
-      .upsert(
-        { project_id: projectId, contact_id: contactId, rep_id: user.id },
-        { onConflict: "project_id,contact_id", ignoreDuplicates: true }
-      );
-    if (bidderError) {
-      failures.push(`${row.name}: ${bidderError.message}`);
-      continue;
+    if (projectId) {
+      const { error: bidderError } = await supabase
+        .from("project_bidders")
+        .upsert(
+          { project_id: projectId, contact_id: contactId, rep_id: user.id },
+          { onConflict: "project_id,contact_id", ignoreDuplicates: true }
+        );
+      if (bidderError) {
+        failures.push(`${row.name}: ${bidderError.message}`);
+        continue;
+      }
     }
     added++;
     resolved.push({ name: row.name, contactId, locationId });
   }
 
-  revalidatePath(`/projects/${projectId}`);
+  if (projectId) revalidatePath(`/projects/${projectId}`);
   revalidatePath("/projects");
   revalidatePath("/companies");
   return { added, newContacts, newCompanies, newBranches, failures, resolved };

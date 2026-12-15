@@ -7,7 +7,7 @@ import { SalesChart } from "@/components/sales-chart";
 import { TasksSection } from "@/components/tasks-section";
 import { listLocations } from "@/lib/queries/locations";
 import { listUpcomingLunchLearns } from "@/lib/queries/planner";
-import { listTasks } from "@/lib/queries/tasks";
+import { getRequesterPlans, listTasks } from "@/lib/queries/tasks";
 import { getMonthlySales, listWonProjects } from "@/lib/queries/projects";
 import { topBranches, topCounties, type TopBranchRow, type TopCountyRow } from "@/lib/top-performers";
 import { TERRITORY_LABELS } from "@/lib/territory";
@@ -134,6 +134,8 @@ export default async function DashboardPage({
     supabase.auth.getUser(),
   ]);
 
+  const requesterPlans = await getRequesterPlans(tasks);
+
   const salesYearHref = (y: number) => (y === currentYear ? "/" : `/?year=${y}`);
 
   const locationTerritories = Array.from(new Set(locations.map((l) => l.territory_region)));
@@ -150,7 +152,7 @@ export default async function DashboardPage({
         </p>
       </div>
 
-      <TasksSection tasks={tasks} locations={locations} today={today} />
+      <TasksSection tasks={tasks} locations={locations} today={today} requesterPlans={requesterPlans} />
 
       <div className="space-y-3">
         <h2 className="text-lg font-medium">Upcoming Lunch &amp; Learns</h2>
